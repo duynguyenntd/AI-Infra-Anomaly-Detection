@@ -8,7 +8,7 @@ import com.infra.backend.entity.Metric;
 import com.infra.backend.entity.Server;
 import com.infra.backend.mapper.MetricMapper;
 import com.infra.backend.repository.MetricRepository;
-import com.infra.backend.repository.ServerRepository; // Thêm import này
+import com.infra.backend.repository.ServerRepository; 
 
 import lombok.RequiredArgsConstructor;
 
@@ -16,21 +16,21 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class MetricService {
     private final MetricRepository metricRepository;
-    private final ServerRepository serverRepository; // 1. Inject thêm ServerRepository
+    private final ServerRepository serverRepository; 
     private final MetricMapper metricMapper;
 
-    public MetricResponse createMetric(MetricRequest dto) {
-        // 1. Kiểm tra Server có tồn tại trong DB không (lưu ý dùng record getter: dto.serverId())
-        Server server = serverRepository.findById(dto.serverId())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Server với ID: " + dto.serverId()));
+    public MetricResponse createMetric(MetricRequest metricRequest) {
+        // 1. Kiểm tra Server có tồn tại trong DB không (lưu ý dùng record getter: metricRequest.serverId())
+        Server server = serverRepository.findById(metricRequest.serverId())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Server với ID: " + metricRequest.serverId()));
 
-        // 2. Chuyển DTO -> Entity thông qua Mapper
-        Metric metric = metricMapper.toEntity(dto, server);
+        // 2. Chuyển metricRequest -> Entity thông qua Mapper
+        Metric metric = metricMapper.toEntity(metricRequest, server);
 
         // 3. Lưu vào Database
         Metric savedMetric = metricRepository.save(metric);
 
-        // 4. Chuyển Entity -> Response DTO để trả về (đổi toResponse thành toMetricResponse)
+        // 4. Chuyển Entity -> Response metricRequest để trả về (đổi toResponse thành toMetricResponse)
         return metricMapper.toMetricResponse(savedMetric);
     }
 }

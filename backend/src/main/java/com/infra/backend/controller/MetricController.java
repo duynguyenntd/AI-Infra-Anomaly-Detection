@@ -14,7 +14,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/api/metrics")
+@RequestMapping("v1/api/metrics")
 @RequiredArgsConstructor
 public class MetricController {
 

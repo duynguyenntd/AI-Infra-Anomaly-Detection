@@ -12,27 +12,27 @@ import com.infra.backend.entity.Server;
 @Component
 public class MetricMapper {
 
-    // 1. Chuyển từ MetricRequest DTO sang Entity để lưu DB
-    public Metric toEntity(MetricRequest dto, Server server) {
-        if (dto == null) {
+    // 1. Chuyển từ MetricRequest metricRequest sang Entity để lưu DB
+    public Metric toEntity(MetricRequest metricRequest, Server server) {
+        if (metricRequest == null) {
             return null;
         }
 
         Metric metric = new Metric();
         metric.setServer(server);
         // Nếu agent không gửi time, tự động lấy thời gian hiện tại
-        metric.setTime(dto.time() != null ? dto.time() : LocalDateTime.now());
-        metric.setCpuUsage(dto.cpuUsage());
-        metric.setRamUsage(dto.ramUsage());
-        metric.setDiskIo(dto.diskIo());
-        metric.setNetworkThroughput(dto.networkThroughput());
-        metric.setProcessCount(dto.processCount());
-        metric.setRawFeatures(dto.rawFeatures());
+        metric.setTime(metricRequest.time() != null ? metricRequest.time() : LocalDateTime.now());
+        metric.setCpuUsage(metricRequest.cpuUsage());
+        metric.setRamUsage(metricRequest.ramUsage());
+        metric.setDiskIo(metricRequest.diskIo());
+        metric.setNetworkThroughput(metricRequest.networkThroughput());
+        metric.setProcessCount(metricRequest.processCount());
+        metric.setRawFeatures(metricRequest.rawFeatures());
 
         return metric;
     }
 
-    // 2. Chuyển từ Entity sang MetricResponse DTO để trả về Client
+    // 2. Chuyển từ Entity sang MetricResponse metricRequest để trả về Client
     public MetricResponse toMetricResponse(Metric metric) {
         // 1. Check null đối tượng metric truyền vào
         if (metric == null) {
