@@ -8,8 +8,9 @@ import com.infra.backend.entity.Metric;
 import com.infra.backend.entity.Server;
 import com.infra.backend.mapper.MetricMapper;
 import com.infra.backend.repository.MetricRepository;
-import com.infra.backend.repository.ServerRepository; 
+import com.infra.backend.repository.ServerRepository;
 
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -19,6 +20,7 @@ public class MetricService {
     private final ServerRepository serverRepository; 
     private final MetricMapper metricMapper;
 
+    @Transactional
     public MetricResponse createMetric(MetricRequest metricRequest) {
         // 1. Kiểm tra Server có tồn tại trong DB không (lưu ý dùng record getter: metricRequest.serverId())
         Server server = serverRepository.findById(metricRequest.serverId())
