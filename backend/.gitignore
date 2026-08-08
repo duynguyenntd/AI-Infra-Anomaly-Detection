@@ -34,4 +34,4 @@ build/
 
 
 ###test resources
-src/test/resources/application-test.yml
+backend/src/main/resources/application-test.yml
