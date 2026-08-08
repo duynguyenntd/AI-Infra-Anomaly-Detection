@@ -10,3 +10,6 @@ node_modules/
 .idea/
 .vscode/
 *.jar
+
+#Bỏ qua file test resources
+backend/src/main/resources/application-test.yml

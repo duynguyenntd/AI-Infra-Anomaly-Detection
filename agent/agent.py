@@ -1,38 +1,100 @@
-import os
+import sys
 import time
-import psutil
+import logging
 import requests
+import psutil
+from config import BACKEND_URL, SERVER_ID, INTERVAL_SECONDS
 
-BACKEND_URL = os.getenv("BACKEND_API_URL", "http://backend:8080/api/metrics")
-INTERVAL = int(os.getenv("INTERVAL_SECONDS", "10"))
-SERVER_NAME = os.getenv("SERVER_NAME", "Target-Server-Local")
+# Ép UTF-8 cho stdout trên Windows Console
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+
+# Cấu hình logging với encoding='utf-8' cho FileHandler
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(message)s',
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        logging.FileHandler('agent.log', encoding='utf-8') 
+    ]
+)
+log = logging.getLogger(__name__)
+
 
 def collect_metrics():
-    cpu_usage = psutil.cpu_percent(interval=1)
-    memory = psutil.virtual_memory()
-    disk = psutil.disk_usage('/')
-    
+    """Thu thập metric và format ĐÚNG camelCase theo MetricRequest Java Record"""
+    cpu     = psutil.cpu_percent(interval=1)
+    ram     = psutil.virtual_memory().percent
+    disk_io = psutil.disk_io_counters()
+    net_io  = psutil.net_io_counters()
+    procs   = len(psutil.pids())
+
+    # Tính tổng Disk IO & Network Throughput dạng MB
+    total_disk_io = round((disk_io.read_bytes + disk_io.write_bytes) / 1024 / 1024, 2)
+    total_network = round((net_io.bytes_sent + net_io.bytes_recv) / 1024 / 1024, 2)
+
     return {
-        "serverName": SERVER_NAME,
-        "cpuUsage": cpu_usage,
-        "memoryUsage": memory.percent,
-        "diskUsage": disk.percent,
-        "timestamp": int(time.time())
+        "serverId":          SERVER_ID,
+        "time":              None, # Để null để Backend tự gán LocalDateTime.now()
+        "cpuUsage":          cpu,
+        "ramUsage":          ram,
+        "diskIo":            total_disk_io,
+        "networkThroughput": total_network,
+        "processCount":      procs,
+        "rawFeatures":       "{}"
     }
 
-def send_metrics():
-    print(f"Starting Metric Agent for server: {SERVER_NAME}")
-    while True:
+
+def send_metrics(payload: dict, max_retry: int = 3):
+    """Gửi metric lên Backend, tự retry nếu thất bại"""
+    endpoint_url = f"{BACKEND_URL}/v1/api/metrics" 
+
+    for attempt in range(1, max_retry + 1):
         try:
-            payload = collect_metrics()
-            # Gửi metric sang Spring Boot Backend
-            response = requests.post(BACKEND_URL, json=payload, timeout=5)
-            print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] Sent metrics: {payload} | Status: {response.status_code}")
+            response = requests.post(
+                endpoint_url,
+                json=payload,
+                timeout=5
+            )
+            # Kiểm tra cả 200 (OK) lẫn 201 (Created)
+            if response.status_code in [200, 201]:
+                log.info(f"Gửi OK | CPU={payload['cpuUsage']}% RAM={payload['ramUsage']}%")
+                return True
+            else:
+                log.warning(f"Backend trả về {response.status_code} (lần {attempt})")
+
+        except requests.exceptions.ConnectionError:
+            log.error(f"Không kết nối được Backend (lần {attempt}/{max_retry})")
+        except requests.exceptions.Timeout:
+            log.error(f"Timeout khi gửi metric (lần {attempt}/{max_retry})")
         except Exception as e:
-            # Bắt toàn bộ ngoại lệ để agent không bị die khi Backend khởi động chậm
-            print(f"Cannot connect to backend ({BACKEND_URL}): {e}. Retrying in {INTERVAL}s...")
-            
-        time.sleep(INTERVAL)
+            log.error(f"Lỗi không xác định: {e}")
+
+        if attempt < max_retry:
+            time.sleep(2)
+
+    log.error("Gửi thất bại sau tất cả retry — bỏ qua lần này")
+    return False
+
+
+def run():
+    log.info(f"Agent khởi động | Server ID: {SERVER_ID} | Interval: {INTERVAL_SECONDS}s")
+    log.info(f"Backend: {BACKEND_URL}")
+
+    while True:
+        start = time.time()
+
+        try:
+            metrics = collect_metrics()
+            log.debug(f"Collected: {metrics}")
+            send_metrics(metrics)
+        except Exception as e:
+            log.error(f"Lỗi vòng lặp chính: {e}")
+
+        elapsed = time.time() - start
+        sleep_time = max(0, INTERVAL_SECONDS - elapsed)
+        time.sleep(sleep_time)
+
 
 if __name__ == "__main__":
-    send_metrics()
+    run()
